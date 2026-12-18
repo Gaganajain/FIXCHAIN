@@ -60,6 +60,11 @@ def test_billing_intent_beats_device_words():
     assert understanding.understand_offline("Soundbox band karna hai")["category"] == "DEVICE_BILLING"
     assert understanding.understand_offline("Soundbox ka ₹145 kyun kata?")["primary_symptom"] == "BILLING_QUERY"
     assert understanding.understand_offline("साउंडबॉक्स का किराया क्यों कटा?")["category"] == "DEVICE_BILLING"
+    # the example buttons in the Customer App, in all three languages
+    for t in ["I want to stop my Soundbox", "साउंडबॉक्स बंद करायचा आहे"]:
+        assert understanding.understand_offline(t)["primary_symptom"] == "DEACTIVATE_REQUEST", t
+    for t in ["Why was ₹145 Soundbox rent charged? I was told it's free", "साउंडबॉक्सचे ₹145 का कापले? फ्री सांगितले होते"]:
+        assert understanding.understand_offline(t)["primary_symptom"] == "BILLING_QUERY", t
     # announcements / power problems stay with the device playbook
     assert understanding.understand_offline("Soundbox bol nahi raha")["category"] == "SOUNDBOX"
     assert understanding.understand_offline("soundbox ki battery charge nahi ho rahi")["category"] == "SOUNDBOX"
