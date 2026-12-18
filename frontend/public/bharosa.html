@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bharosa demo</title>
+<meta name="claude:search" content="An interactive prototype of Bharosa, an AI layer that shows a customer's phone and a shop's Soundbox the same payment status. Press buttons to play a pending payment, a retry and a duplicate being returned, then chat as a shopkeeper about Soundbox rent. Hindi and English, with spoken announcements. A hackathon demo with simulated money.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6fb,#0b1220);--panel:light-dark(#fff,#121c30);--ink:light-dark(#0b1630,#e8eef8);--ink2:light-dark(#53617a,#9aa8c0);--line:light-dark(#dde4ef,#24314a);--navy:#071a3a;--sky:#00a8e8;--ok:#0b8a44;--okbg:light-dark(#e7f6ee,#10301f);--warn:#b26a00;--warnbg:light-dark(#fff4e0,#33260f);--blue:light-dark(#eef5ff,#13233d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--navy);color:#fff;padding-bottom:28px}
+h1{font-size:clamp(30px,4.6vw,46px);line-height:1.05;margin:0 0 10px;font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 8px}
+header p{color:#c3d2ea;max-width:68ch;margin:0}
+.note{font-size:13px;color:#9fb3d4;margin-top:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+button{font:600 15px/1.2 inherit;border-radius:12px;border:1px solid transparent;padding:11px 14px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.dk{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.2)}
+.dk:hover:not(:disabled){background:rgba(255,255,255,.16)}
+.go{background:#14b85c;color:#fff}
+.seg{display:inline-flex;background:rgba(255,255,255,.08);border-radius:12px;padding:3px;margin-left:auto}
+.seg button{background:none;color:#cfdcf2;padding:8px 12px;min-height:38px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--navy)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.card h3{margin:0;font-size:16px}
+.card .hd{padding:14px 16px;border-bottom:1px solid var(--line)}
+.card .hd small{color:var(--ink2);font-size:13px}
+.card .bd{padding:14px 16px;display:grid;gap:10px;min-height:120px;align-content:start}
+.msg{border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px;background:var(--blue)}
+.msg.ok{background:var(--okbg);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.msg.warn{background:var(--warnbg);border-color:color-mix(in srgb,var(--warn) 40%,transparent)}
+.me{justify-self:end;background:var(--navy);color:#fff;border-color:var(--navy);max-width:85%}
+.empty{color:var(--ink2);font-size:14px}
+.tx{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.tx code{font-size:13px}
+.pill{font-size:13px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.SUCCESS{background:var(--okbg);color:var(--ok)}.PENDING{background:var(--warnbg);color:var(--warn)}.FAILED{background:#fde8e8;color:#b42318}
+.ret{background:var(--blue);color:var(--sky)}
+.chat{display:grid;gap:16px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+@media(max-width:900px){.chat{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--panel);color:var(--ink);border-color:var(--line);font-weight:500}
+.chip:hover:not(:disabled){border-color:var(--sky)}
+.stmt{width:100%;border-collapse:collapse;font-size:14px}
+.stmt td{padding:8px 4px;border-top:1px solid var(--line)}
+.rule{font-size:13px;color:var(--ink2)}
+.appr{border:2px dashed var(--warn);border-radius:14px;padding:12px;display:grid;gap:8px}
+.bad{color:#b42318;font-weight:600}
+footer{color:var(--ink2);font-size:13px}
+@media(prefers-reduced-motion:no-preference){.msg{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>Bharosa: one payment, both sides of the counter</h1>
+  <p>The customer's phone and the shop's Soundbox always say the same thing. Bharosa never promises the shop money the bank hasn't confirmed, warns before a customer pays twice, and returns a rule-confirmed duplicate automatically.</p>
+  <div class="bar">
+   <button class="go" id="play">▶ Play full demo</button>
+   <button class="dk" id="b1">1 · Customer pays ₹500 (bank slow)</button>
+   <button class="dk" id="b2">2 · Customer taps pay again</button>
+   <button class="dk" id="b3a">3a · Bank completes 1st</button>
+   <button class="dk" id="b3b">3b · Bank fails 1st</button>
+   <button class="dk" id="rst">Reset</button>
+   <span class="seg" role="group" aria-label="Language">
+    <button id="lhi" aria-pressed="true">हिन्दी</button><button id="len" aria-pressed="false">English</button>
+   </span>
+   <button class="dk" id="voice" aria-pressed="true" title="Soundbox voice">🔊 Voice on</button>
+  </div>
+  <div class="note">Hackathon prototype · simulated money · independent project, not an official Paytm product.</div>
+ </div>
+</header>
+
+<section class="band">
+ <div class="wrap grid">
+  <div class="card"><div class="hd"><h3>Customer's phone</h3><small>Priya, paying at the shop</small></div><div class="bd" id="cust"></div></div>
+  <div class="card"><div class="hd"><h3>Shop's Soundbox</h3><small>Ramesh Kirana Store</small></div><div class="bd" id="box"></div></div>
+  <div class="card"><div class="hd"><h3>What Bharosa sees</h3><small>Payments linked by payer, shop and amount</small></div><div class="bd" id="seen"></div></div>
+ </div>
+</section>
+
+<section class="band" style="background:var(--panel);border-top:1px solid var(--line)">
+ <div class="wrap">
+  <h2>The shopkeeper asks about Soundbox rent</h2>
+  <p style="color:var(--ink2);margin:0 0 16px;max-width:70ch">Bharosa reads the statement, explains every charge, returns a wrong one by itself up to a hard limit (₹145, once a year), and sends anything above it to a human. Asking to stop gets one honest offer, then exactly what was asked.</p>
+  <div class="chat">
+   <div class="card"><div class="hd"><h3>Ramesh's chat</h3><small>Typed or spoken, in his language</small></div>
+    <div class="bd" id="chat"></div>
+    <div class="bd" style="min-height:0;border-top:1px solid var(--line)">
+     <div class="chips">
+      <button class="chip" id="qwhy">Soundbox ka ₹145 kyun kata? Free bola tha</button>
+      <button class="chip" id="qstop">Soundbox band karna hai</button>
+      <button class="chip" id="qagain">Phir se galat ₹145 kata (same year)</button>
+      <button class="chip" id="creset">Reset chat</button>
+     </div>
+    </div>
+   </div>
+   <div class="card"><div class="hd"><h3>Soundbox statement</h3><small>SB-Pro 2 rental · ₹145 a month · free until 30 Nov 2026</small></div>
+    <div class="bd"><table class="stmt"><tbody id="stmt"></tbody></table><div id="appr"></div></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap">Sample data: one shop, one customer, made-up references. In the full prototype these flows run on the FIXCHAIN engine with policy tiers, audit log and human approvals.</div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+let lang="hi",voice=true,busy=false;
+const S={txns:[],log:[],warned:false};
+const rs=p=>"₹"+(p/100).toLocaleString("en-IN");
+const utr=()=>"9"+String(Math.floor(Math.random()*1e11)).padStart(11,"0");
+function speak(t){if(!voice||!("speechSynthesis" in window))return;try{const u=new SpeechSynthesisUtterance(t);u.lang=lang==="hi"?"hi-IN":"en-IN";u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+function say(side,en,hi,tone,spk){S.log.push({side,en,hi,tone});if(spk)speak(lang==="hi"?hi:en)}
+const shop="Ramesh Kirana Store";
+function pay(){const a=50000,amt=rs(a),r=utr();S.txns.push({r,st:"PENDING",a});
+ say("c",`Your ${amt} is pending at your bank. It will either reach ${shop} or come back to you. Please don't pay again yet - we're tracking it (UTR ${r}).`,`आपके ${amt} बैंक में पेंडिंग हैं। ये या तो दुकान तक पहुँचेंगे या आपको वापस मिलेंगे। अभी दोबारा पेमेंट न करें, हम नज़र रख रहे हैं (UTR ${r})।`,"warn");
+ say("b",`${amt} pending, not confirmed yet. Hand over the goods once it is confirmed.`,`${amt} पेंडिंग है, अभी कन्फ़र्म नहीं हुआ। कन्फ़र्म होने पर ही सामान दें।`,"warn",1)}
+function again(){if(!S.txns.length)return;const a=S.txns.at(-1).a,amt=rs(a),p=S.txns.find(t=>t.st==="PENDING");
+ if(p&&!S.warned){S.warned=true;say("c",`Wait: your first ${amt} is still being checked. Paying again now could charge you twice. If you still pay, Bharosa will link both payments and return any duplicate.`,`रुकिए: आपके पहले ${amt} की जाँच अभी चल रही है। अभी दोबारा पेमेंट करने से पैसा दो बार कट सकता है। फिर भी पेमेंट करें तो Bharosa दोनों को जोड़कर ज़्यादा कटा पैसा वापस करेगा।`,"warn");return}
+ S.txns.push({r:utr(),st:"SUCCESS",a});S.warned=false;
+ if(p)say("c",`Second payment of ${amt} done. It is linked to your first one (${p.r}) so you can't lose money twice.`,`दूसरा पेमेंट ${amt} हो गया। इसे आपके पहले पेमेंट (${p.r}) से जोड़ दिया है, ताकि पैसा दो बार न कटे।`,"ok");
+ else say("c",`Paid ${amt} to ${shop}.`,`दुकान को ${amt} का पेमेंट हो गया।`,"ok");
+ say("b",`Received ${amt}.`,`${amt} प्राप्त हुए।`,"ok",1)}
+function bank(out){const f=S.txns.find(t=>t.st==="PENDING");if(!f)return;f.st=out;const amt=rs(f.a);
+ const o=S.txns.filter(t=>t!==f&&t.st==="SUCCESS"&&!t.ret);
+ if(out==="FAILED"){if(o.length){say("c",`Your first ${amt} failed at the bank, so your second payment completed the purchase. If the first one was debited, your bank returns it automatically - we'll track it until it does.`,`आपका पहला ${amt} बैंक में फेल हो गया, इसलिए दूसरे पेमेंट से खरीदारी पूरी हुई। अगर पहला कटा था तो बैंक उसे अपने आप लौटाएगा, हम तब तक नज़र रखेंगे।`,"ok");say("b",`First ${amt} did not arrive; the second ${amt} was received. Sale complete.`,`पहले ${amt} नहीं आए, दूसरे ${amt} प्राप्त हुए। बिक्री पूरी।`,"ok",1)}
+  else{say("c",`The bank failed this ${amt} payment. If money left your account, the bank returns it automatically; we'll track it until it does. You can pay again now.`,`बैंक ने यह ${amt} का पेमेंट फेल कर दिया। अगर पैसा कटा है तो बैंक अपने आप लौटाएगा, हम नज़र रखेंगे। अब आप दोबारा पेमेंट कर सकते हैं।`,"warn");say("b",`${amt} did not arrive. Please collect the payment again.`,`${amt} नहीं आए। कृपया पेमेंट दोबारा लें।`,"warn",1)}return}
+ if(!o.length){say("c",`Your ${amt} reached ${shop}.`,`आपके ${amt} दुकान तक पहुँच गए।`,"ok");say("b",`Received ${amt}.`,`${amt} प्राप्त हुए।`,"ok",1);return}
+ const d=o[0];d.ret=true;
+ say("c",`Both payments went through, so the extra ${amt} (${d.r}) is on its way back to you automatically. The shop keeps one payment.`,`दोनों पेमेंट सफल हुए, इसलिए ज़्यादा कटे ${amt} (${d.r}) अपने आप आपको वापस भेजे जा रहे हैं। दुकान के पास एक पेमेंट रहेगा।`,"ok");
+ say("b",`${amt} came twice from the same customer. The extra ${amt} goes back to them; your ${amt} is safe.`,`एक ही ग्राहक से ${amt} दो बार आए। ज़्यादा ${amt} उन्हें वापस जाएँगे, आपके ${amt} सुरक्षित हैं।`,"ok",1)}
+function reset(){S.txns=[];S.log=[];S.warned=false}
+const msgs=side=>S.log.filter(m=>m.side===side).map(m=>`<div class="msg ${m.tone}">${esc(lang==="hi"?m.hi:m.en)}</div>`).join("");
+function draw(){
+ $("cust").innerHTML=msgs("c")||`<p class="empty">Press ▶ Play full demo, or the numbered steps one by one.</p>`;
+ $("box").innerHTML=msgs("b")||`<p class="empty">Silent - nothing received yet.</p>`;
+ $("seen").innerHTML=S.txns.length?S.txns.map((t,i)=>`<div class="tx"><div><code>${i?"2nd":"1st"} · ${esc(t.r)}</code><br>${rs(t.a)}</div><div style="display:grid;gap:4px;justify-items:end"><span class="pill ${t.st}">${t.st}</span>${t.ret?'<span class="pill ret">returned to customer</span>':""}</div></div>`).join("")+(S.txns.length>1?`<p class="empty">Linked as one sale with ${S.txns.length} attempts.</p>`:""):`<p class="empty">No payments yet.</p>`;
+ const p=S.txns.some(t=>t.st==="PENDING");
+ $("b2").disabled=busy||!S.txns.length;$("b3a").disabled=$("b3b").disabled=busy||!p;
+ for(const i of["play","b1","rst"])$(i).disabled=busy;
+ drawChat()}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function play(){busy=true;reset();draw();for(const[f,ms]of[[pay,5000],[again,5000],[again,4500],[()=>bank("SUCCESS"),0]]){f();draw();await wait(ms)}busy=false;draw()}
+
+/* ---- shopkeeper chat ---- */
+const C={msgs:[],charges:[],offer:false,blocked:false,done:false};
+function creset(){C.msgs=[];C.offer=false;C.blocked=false;C.done=false;C.charges=[{id:"CHG-2611-15",d:"15 Nov 2026",ok:false,why:"Taken during the free period",whyHi:"फ्री समय में काटा गया",rev:false},{id:"CHG-2612-01",d:"1 Dec 2026",ok:true,why:"Monthly rent (free period ended 30 Nov)",whyHi:"मासिक किराया (फ्री समय 30 नवंबर को खत्म)",rev:false}]}
+const bot=(en,hi,tone)=>{C.msgs.push({en,hi,tone:tone||"info"});speak(lang==="hi"?hi:en)};
+const me=t=>C.msgs.push({me:true,t});
+function qwhy(){me($("qwhy").textContent);
+ bot("Thanks, your question is logged: Soundbox rent / charges.","धन्यवाद, आपकी समस्या दर्ज हो गई है: साउंडबॉक्स किराया / चार्ज।");
+ const w=C.charges[0];
+ if(w.rev){bot("The 15 Nov ₹145 was already returned to your account. The 1 Dec ₹145 is your normal monthly rent.","15 नवंबर के ₹145 पहले ही आपके खाते में वापस हो चुके हैं। 1 दिसंबर के ₹145 आपका सामान्य मासिक किराया है।","ok");return}
+ bot("You're right: the ₹145 taken on 15 Nov shouldn't have been charged - it fell in your free period.","आपने सही पूछा: 15 नवंबर को कटे ₹145 नहीं कटने चाहिए थे (यह आपके फ्री समय के दौरान काटा गया)।","warn");
+ w.rev=true;
+ bot("Done: ₹145 is back in your account. I checked the statement again and the charge now shows as returned.","हो गया: ₹145 आपके खाते में वापस कर दिए गए हैं। मैंने स्टेटमेंट दोबारा देखा, यह चार्ज अब वापस दिख रहा है।","ok");
+ bot("The ₹145 on 1 Dec is your Soundbox's monthly rent. Your free period ended on 30 Nov, so rent started the next month.","1 दिसंबर को कटे ₹145 आपके साउंडबॉक्स का मासिक किराया है। आपका फ्री समय 30 नवंबर को खत्म हुआ था, इसलिए अगले महीने से किराया शुरू हुआ।")}
+function qagain(){me($("qagain").textContent);
+ C.charges.push({id:"CHG-2612-15",d:"15 Dec 2026",ok:false,why:"Charged twice this month",whyHi:"इस महीने दो बार कटा",rev:false});
+ bot("This ₹145 on 15 Dec is also wrong: rent was charged twice this month.","15 दिसंबर के ₹145 भी गलत हैं: इस महीने किराया दो बार कटा।","warn");
+ C.blocked=true;
+ bot("I can return a wrong charge by myself only once a year, and I've already done that. So I've sent this one to a Paytm team member to approve. You'll hear back here.","मैं खुद साल में सिर्फ़ एक बार गलत चार्ज लौटा सकता हूँ, जो हो चुका है। इसलिए यह मंज़ूरी के लिए टीम के एक सदस्य को भेजा है। जवाब यहीं मिलेगा।","warn")}
+function approve(){const c=C.charges.find(x=>!x.ok&&!x.rev);if(!c)return;c.rev=true;C.blocked=false;
+ bot("Approved by the team: the 15 Dec ₹145 is back in your account.","टीम ने मंज़ूरी दी: 15 दिसंबर के ₹145 आपके खाते में वापस आ गए।","ok")}
+function qstop(){me($("qstop").textContent);
+ if(C.done){bot("Your Soundbox is already set as you asked. Nothing more will be charged.","आपका साउंडबॉक्स पहले ही आपके कहे अनुसार सेट है। आगे कुछ नहीं कटेगा।","ok");return}
+ C.offer=true;
+ bot("Before you stop: you can pause it for 2 months with no rent and keep your number. Or stop it today. Which do you want?","बंद करने से पहले: आप 2 महीने बिना किराए के इसे रोक सकते हैं और नंबर वही रहेगा। या आज ही बंद कर दें। आप क्या चाहते हैं?")}
+const plus=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString(lang==="hi"?"hi-IN":"en-IN",{day:"numeric",month:"short"})};
+function choose(k){C.offer=false;C.done=true;me(k==="pause"?"Ruk jao (pause)":"Band karo (stop)");
+ if(k==="pause"){const d=new Date();d.setMonth(d.getMonth()+2);const ds=d.toLocaleDateString(lang==="hi"?"hi-IN":"en-IN",{day:"numeric",month:"short"});bot(`Paused until ${ds}. No rent until then.`,`${ds} तक रोक दिया है। तब तक कोई किराया नहीं कटेगा।`,"ok")}
+ else bot(`Stopped. Rent stops today, and pickup is booked for ${plus(2)}. Nothing more will be charged.`,`बंद कर दिया। किराया आज से बंद, और ${plus(2)} को डिवाइस लेने आएँगे। आगे कुछ नहीं कटेगा।`,"ok")}
+function drawChat(){
+ $("chat").innerHTML=C.msgs.map(m=>m.me?`<div class="msg me">${esc(m.t)}</div>`:`<div class="msg ${m.tone}">${esc(lang==="hi"?m.hi:m.en)}</div>`).join("")+(C.offer?`<div class="chips"><button class="chip" data-k="pause">Pause 2 months</button><button class="chip" data-k="stop">Stop today</button></div>`:"")||`<p class="empty">Tap a question below.</p>`;
+ $("stmt").innerHTML=C.charges.map(c=>`<tr><td>${esc(c.d)}<br><span class="rule">${esc(lang==="hi"?c.whyHi:c.why)}</span></td><td>₹145</td><td>${c.rev?'<span class="pill ret">returned</span>':c.ok?'<span class="pill SUCCESS">correct</span>':'<span class="bad">wrong</span>'}</td></tr>`).join("");
+ $("appr").innerHTML=C.blocked?`<div class="appr"><strong>Waiting for a human</strong><span class="rule">Auto-refund limit reached (₹145, once a year). Bharosa can't approve this itself.</span><button class="go" id="apr">Approve as team member</button></div>`:"";
+ $("qagain").disabled=!C.charges[0].rev||C.charges.length>2}
+document.addEventListener("click",e=>{const k=e.target.closest("[data-k]")?.dataset.k;if(k){choose(k);draw()}if(e.target.id==="apr"){approve();draw()}});
+const on=(i,f)=>$(i).addEventListener("click",()=>{f();draw()});
+on("b1",pay);on("b2",again);on("b3a",()=>bank("SUCCESS"));on("b3b",()=>bank("FAILED"));on("rst",reset);
+on("qwhy",qwhy);on("qstop",qstop);on("qagain",qagain);on("creset",creset);
+$("play").addEventListener("click",play);
+const setLang=l=>{lang=l;$("lhi").setAttribute("aria-pressed",l==="hi");$("len").setAttribute("aria-pressed",l==="en");draw()};
+$("lhi").addEventListener("click",()=>setLang("hi"));$("len").addEventListener("click",()=>setLang("en"));
+$("voice").addEventListener("click",()=>{voice=!voice;$("voice").setAttribute("aria-pressed",voice);$("voice").textContent=voice?"🔊 Voice on":"🔇 Voice off";if(!voice&&"speechSynthesis" in window)speechSynthesis.cancel()});
+creset();draw();
+}
+</script>
+</body>
+</html>
