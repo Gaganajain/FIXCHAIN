@@ -10,17 +10,17 @@ type Locale = "en" | "hi" | "mr";
 
 const STARTERS: Record<"consumer" | "merchant", Record<Locale, string[]>> = {
   consumer: {
-    en: ["₹500 was debited but the merchant didn't receive it. UTR 412345678901", "My ₹1,200 payment is stuck as pending. UTR 412345678902",
+    en: ["₹500 was debited twice for one purchase. UTR 412345678906", "₹500 was debited but the merchant didn't receive it. UTR 412345678901", "My ₹1,200 payment is stuck as pending. UTR 412345678902",
          "There's a transaction I didn't make on my account"],
-    hi: ["Mere account se 500 rupees debit ho gaye, lekin merchant ko payment nahi mila. UTR 412345678901",
+    hi: ["Mera ₹500 do baar kat gaya, UTR 412345678906", "Mere account se 500 rupees debit ho gaye, lekin merchant ko payment nahi mila. UTR 412345678901",
          "मेरा ₹1200 का पेमेंट पेंडिंग में अटका है। UTR 412345678902", "Mere account se ek transaction hua jo maine nahi kiya"],
-    mr: ["माझ्या खात्यातून ₹500 कापले गेले पण व्यापाऱ्याला मिळाले नाहीत. UTR 412345678901",
+    mr: ["माझे ₹500 दोन वेळा कापले गेले, UTR 412345678906", "माझ्या खात्यातून ₹500 कापले गेले पण व्यापाऱ्याला मिळाले नाहीत. UTR 412345678901",
          "माझे ₹1200 चे पेमेंट प्रलंबित आहे. UTR 412345678902", "माझ्या खात्यातून मी न केलेला व्यवहार झाला"],
   },
   merchant: {
-    en: ["My Soundbox is not announcing payments", "Customers say my QR code is not accepting payments", "Yesterday's settlement has not reached my account"],
-    hi: ["Payment aa raha hai par Soundbox bol nahi raha", "मेरे QR कोड से ग्राहक पेमेंट नहीं कर पा रहे", "Kal ka settlement abhi tak account me nahi aaya"],
-    mr: ["पेमेंट येत आहे पण साउंडबॉक्स बोलत नाही", "ग्राहक QR स्कॅन करतात पण पेमेंट होत नाही", "कालचे सेटलमेंट अजून खात्यात जमा झाले नाही"],
+    en: ["Why was ₹145 Soundbox rent charged? I was told it's free", "I want to stop my Soundbox", "My Soundbox is not announcing payments", "Customers say my QR code is not accepting payments", "Yesterday's settlement has not reached my account"],
+    hi: ["Soundbox ka ₹145 kyun kata? Free bola tha", "Soundbox band karna hai", "Payment aa raha hai par Soundbox bol nahi raha", "मेरे QR कोड से ग्राहक पेमेंट नहीं कर पा रहे", "Kal ka settlement abhi tak account me nahi aaya"],
+    mr: ["साउंडबॉक्सचे ₹145 का कापले? फ्री सांगितले होते", "साउंडबॉक्स बंद करायचा आहे", "पेमेंट येत आहे पण साउंडबॉक्स बोलत नाही", "ग्राहक QR स्कॅन करतात पण पेमेंट होत नाही", "कालचे सेटलमेंट अजून खात्यात जमा झाले नाही"],
   },
 };
 const UI: Record<Locale, Record<string, string>> = {

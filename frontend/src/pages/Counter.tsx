@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Link2, Repeat, RotateCcw, Smartphone, Speaker, Volume2, VolumeX, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Link2, Play, Repeat, RotateCcw, Smartphone, Speaker, Volume2, VolumeX, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Btn, ErrorNote, Panel, Pill, Segmented, SimTag } from "../components/kit";
 import { useV1, v1 } from "../lib/v1";
@@ -56,6 +56,20 @@ export function Counter() {
     finally { setBusy(null); }
   };
 
+  // One click plays the whole story with pauses, so the presenter can just talk.
+  const play = async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    setBusy("play"); setErr(null); spoken.current = -1;
+    try {
+      const steps: [string, unknown, number][] = [
+        ["/reset", {}, 600], ["/pay", { amount_paise: 50000, pending: true }, 5000],
+        ["/pay-again", {}, 5000], ["/pay-again", {}, 4500], ["/bank", { outcome: "SUCCESS" }, 0],
+      ];
+      for (const [path, body, pause] of steps) { await v1(`/counter${path}`, { body }); await reload(); await wait(pause); }
+    } catch (e) { setErr((e as Error).message); }
+    finally { setBusy(null); }
+  };
+
   const log = data?.log ?? [];
   const cust = log.filter((m) => m.side === "customer");
   const box = log.filter((m) => m.side === "soundbox");
@@ -80,6 +94,9 @@ export function Counter() {
           first payment and returns a rule-confirmed duplicate automatically.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
+          <Btn variant="good" size="sm" busy={busy === "play"} disabled={!!busy} onClick={play}>
+            <Play className="h-3.5 w-3.5" /> Play full demo
+          </Btn>
           <Btn variant="dark" size="sm" busy={busy === "pay"} onClick={() => act("pay", "/pay", { amount_paise: 50000, pending: true })}>
             1 · Customer pays ₹500 (bank slow)
           </Btn>
@@ -102,7 +119,7 @@ export function Counter() {
       <div className="grid gap-4 lg:grid-cols-[1fr_1fr_0.9fr]">
         <Panel title="Customer's phone" icon={<Smartphone className="h-4 w-4" />} subtitle="Paytm app · Priya">
           <div className="mx-auto max-w-sm space-y-2">
-            {cust.length ? cust.map((m, i) => <Bubble key={i} m={m} lang={lang} />) : <p className="text-[12px] text-ink-3">Waiting for a payment…</p>}
+            {cust.length ? cust.map((m, i) => <Bubble key={i} m={m} lang={lang} />) : <p className="text-[12px] text-ink-3">Press ▶ Play full demo, or the numbered steps one by one.</p>}
           </div>
         </Panel>
         <Panel title="Shop's Soundbox" icon={<Speaker className="h-4 w-4" />} subtitle={data?.shop ?? "Ramesh Kirana Store"}>

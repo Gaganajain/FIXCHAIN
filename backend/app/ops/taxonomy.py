@@ -44,7 +44,8 @@ SYMPTOMS: dict[str, tuple[str, str, list[str]]] = {
     # Bharosa: the #2 merchant complaint in Aug-Dec 2026 Play Store reviews (rent "said free", can't deactivate)
     "DEACTIVATE_REQUEST": ("DEVICE_BILLING", "Wants to stop the Soundbox", [
         "deactivate", "deactivation", "band karna", "band karo", "band kar do", "band karwa", "cancel", "surrender",
-        "return the soundbox", "return soundbox", "wapas le lo", "wapas karna", "nahi chahiye", "stop the rent",
+        "return the soundbox", "return soundbox", "wapas le lo", "wapas karna", "nahi chahiye", "stop the rent", "stop my soundbox", "stop the soundbox", "want to stop", "close my soundbox",
+        "don't want the soundbox", "dont want the soundbox",
         "बंद करना", "बंद करवाना", "बंद कर दो", "वापस ले लो", "नहीं चाहिए", "बंद करायचा", "परत घ्या", "नको आहे"]),
     "BILLING_QUERY": ("DEVICE_BILLING", "Soundbox rent / charge query", [
         "rent", "rental", "kiraya", "kyun kata", "kyu kata", "kyon kata", "kyun kaata", "why was", "why deducted",
