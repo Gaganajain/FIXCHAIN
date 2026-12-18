@@ -200,3 +200,96 @@ def publish_status_banner(text: str, key: str, **ids) -> dict:
         world_put("status_page", "banner", {"text": text, "published_at": db.now()})
         return {"published": True}
     return _call("platform", "status_banner", {"text": text}, fn, key=key, **ids)
+
+
+# ------------------------------------------------------------------ Bharosa: Soundbox billing (mock)
+def _charge_rule(ch: dict, b: dict) -> tuple[bool, str, str]:
+    """Deterministic check of one charge against the merchant's own plan terms: (valid, rule_code, rule_text)."""
+    d = ch.get("date", "")
+    if b.get("free_until") and d <= b["free_until"] and ch.get("reason") == "MONTHLY_RENT":
+        return False, "FREE_PERIOD", f"charged during the free period (free until {b['free_until']})"
+    if b.get("deactivated_on") and d > b["deactivated_on"]:
+        return False, "AFTER_DEACTIVATION", f"charged after deactivation on {b['deactivated_on']}"
+    if b.get("paused_until") and b.get("paused_from") and b["paused_from"] <= d <= b["paused_until"]:
+        return False, "WHILE_PAUSED", "charged while the plan was paused"
+    same = [c for c in b.get("charges", []) if c.get("reason") == ch.get("reason") == "MONTHLY_RENT"
+            and c.get("date", "")[:7] == d[:7] and c["id"] < ch["id"]]
+    if same:
+        return False, "DOUBLE_RENT", f"second rent charge in {d[:7]}"
+    code = ch.get("reason") or "OTHER"
+    return True, code, {"MONTHLY_RENT": "monthly rent as per plan", "SMS_ALERTS": "SMS alert pack the merchant enabled",
+                        "LATE_FEE": "late fee as per plan"}.get(code, "as per plan")
+
+
+def billing_statement(merchant_id: str, **ids) -> dict:
+    def fn():
+        b = world_get("billing", merchant_id)
+        if b is None:
+            return {"merchant_id": merchant_id, "found": False}
+        reversed_ids = {r["charge_id"] for r in b.get("reversals", [])}
+        charges = []
+        for ch in b.get("charges", []):
+            ok, code, rule = _charge_rule(ch, b)
+            charges.append({**ch, "valid": ok, "rule_code": code, "rule": rule, "reversed": ch["id"] in reversed_ids})
+        return {"merchant_id": merchant_id, "found": True, **{k: v for k, v in b.items() if k != "charges"},
+                "charges": charges}
+    return _call("billing", "statement", {"merchant_id": merchant_id}, fn, **ids)
+
+
+def billing_reverse_charge(merchant_id: str, charge_id: str, key: str, **ids) -> dict:
+    def fn():
+        b = world_get("billing", merchant_id) or {}
+        ch = next(c for c in b.get("charges", []) if c["id"] == charge_id)
+        b.setdefault("reversals", []).append({"charge_id": charge_id, "amount_paise": ch["amount_paise"],
+                                              "at": db.now()})
+        world_put("billing", merchant_id, b)
+        return {"merchant_id": merchant_id, "charge_id": charge_id, "accepted": True,
+                "credited_paise": ch["amount_paise"]}
+    return _call("billing", "reverse_charge", {"merchant_id": merchant_id, "charge_id": charge_id}, fn, key=key, **ids)
+
+
+def billing_set_status(merchant_id: str, status: str, key: str, months: int = 0, **ids) -> dict:
+    """PAUSED (for `months`) or DEACTIVATED (rent stops today, pickup scheduled)."""
+    def fn():
+        import datetime as _dt
+        b = world_get("billing", merchant_id) or {}
+        today = _dt.date.today()
+        if status == "PAUSED":
+            until = today + _dt.timedelta(days=30 * max(1, months))
+            b.update(status="PAUSED", paused_from=today.isoformat(), paused_until=until.isoformat())
+        elif status == "DEACTIVATED":
+            b.update(status="DEACTIVATED", deactivated_on=today.isoformat(),
+                     pickup_on=(today + _dt.timedelta(days=2)).isoformat())
+        world_put("billing", merchant_id, b)
+        return {"merchant_id": merchant_id, "accepted": True, "status": status}
+    return _call("billing", f"set_{status.lower()}", {"merchant_id": merchant_id, "months": months}, fn, key=key, **ids)
+
+
+# ------------------------------------------------------------------ Bharosa: linked / duplicate payments (mock)
+def linked_payments(txn_ref: str, window_s: int, **ids) -> dict:
+    """Other payments from the same payer to the same shop for the same amount, within `window_s` seconds."""
+    def fn():
+        me = world_get("txn", txn_ref)
+        if not me or not me.get("payer_id"):
+            return {"txn_ref": txn_ref, "linked": []}
+        out = []
+        for r in db.rows("SELECT entity_id, state FROM mock_world WHERE kind='txn' AND entity_id!=?", (txn_ref,)):
+            s = core.loads(r["state"])
+            if (s.get("payer_id") == me["payer_id"] and s.get("merchant_id") == me.get("merchant_id")
+                    and s.get("amount_paise") == me.get("amount_paise")
+                    and abs((s.get("created_at") or 0) - (me.get("created_at") or 0)) <= window_s):
+                out.append({"txn_ref": r["entity_id"], **{k: s.get(k) for k in ("bank_status", "merchant_status",
+                            "amount_paise", "created_at", "settled", "refund_status")}})
+        return {"txn_ref": txn_ref, "self": {k: me.get(k) for k in ("bank_status", "amount_paise", "created_at",
+                "settled", "payer_id", "merchant_id")}, "linked": sorted(out, key=lambda x: x.get("created_at") or 0)}
+    return _call("payments", "linked", {"txn_ref": txn_ref}, fn, **ids)
+
+
+def duplicate_refund_hold(dup_txn_ref: str, key: str, **ids) -> dict:
+    """Hold the duplicate amount back from the shop's next payout and return it to the payer (mock)."""
+    def fn():
+        w = world_get("txn", dup_txn_ref) or {}
+        w.update(refund_status="REFUNDED_FROM_PAYOUT", refunded_at=db.now())
+        world_put("txn", dup_txn_ref, w)
+        return {"txn_ref": dup_txn_ref, "accepted": True, "refund_status": w["refund_status"]}
+    return _call("payments", "duplicate_refund", {"txn_ref": dup_txn_ref}, fn, key=key, **ids)

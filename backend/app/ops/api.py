@@ -663,3 +663,47 @@ def set_autonomy(body: AutonomyIn, user: User = Depends(require("admin"))):
 def audit_log(user: User = Depends(require("audit:read")), limit: int = Query(200, le=1000)):
     return {"entries": db.rows("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)),
             "chain": core.verify_audit_chain()}
+
+
+# ------------------------------------------------------------------ Bharosa counter demo (simulated money only)
+class CounterPayIn(BaseModel):
+    amount_paise: int = Field(50000, ge=100, le=1000000)
+    pending: bool = True
+
+
+class CounterAgainIn(BaseModel):
+    force: bool = False
+
+
+class CounterBankIn(BaseModel):
+    outcome: Literal["SUCCESS", "FAILED"]
+
+
+@router.get("/counter")
+def counter_state(user: User = Depends(auth.current_user)):
+    from . import counter
+    return counter.state()
+
+
+@router.post("/counter/reset")
+def counter_reset(user: User = Depends(auth.current_user)):
+    from . import counter
+    return counter.reset(user.username)
+
+
+@router.post("/counter/pay")
+def counter_pay(body: CounterPayIn, user: User = Depends(auth.current_user)):
+    from . import counter
+    return _err(counter.pay, user.username, body.amount_paise, body.pending)
+
+
+@router.post("/counter/pay-again")
+def counter_pay_again(body: CounterAgainIn, user: User = Depends(auth.current_user)):
+    from . import counter
+    return _err(counter.pay_again, user.username, body.force)
+
+
+@router.post("/counter/bank")
+def counter_bank(body: CounterBankIn, user: User = Depends(auth.current_user)):
+    from . import counter
+    return _err(counter.bank_resolves, user.username, body.outcome)

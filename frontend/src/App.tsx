@@ -1,6 +1,6 @@
 import {
   Activity, Bot, BookOpen, FlaskConical, Inbox, LayoutDashboard, LineChart, LogOut, Radar, Settings as SettingsIcon,
-  ShieldCheck, Siren, Smartphone, Wrench, Zap,
+  Presentation, ShieldCheck, Siren, Smartphone, Store, Wrench, Zap,
 } from "lucide-react";
 import { ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Btn, ErrorNote, Pill, ToastHost, inputCls } from "./components/kit";
@@ -9,6 +9,7 @@ import { useV1, v1 } from "./lib/v1";
 import { Agents } from "./pages/Agents";
 import { Analytics } from "./pages/Analytics";
 import { Approvals } from "./pages/Approvals";
+import { Counter } from "./pages/Counter";
 import { CustomerApp } from "./pages/CustomerApp";
 import { Engineering } from "./pages/Engineering";
 import { Incidents } from "./pages/Incidents";
@@ -23,6 +24,7 @@ export type Nav = (route: string) => void;
 
 const NAV: { id: string; label: string; icon: ReactNode; perm?: string; staff?: boolean }[] = [
   { id: "overview", label: "Mission Control", icon: <LayoutDashboard className="h-4 w-4" />, staff: true },
+  { id: "counter", label: "Bharosa Counter", icon: <Store className="h-4 w-4" />, staff: true },
   { id: "customer", label: "Customer App", icon: <Smartphone className="h-4 w-4" /> },
   { id: "tickets", label: "Customer Tickets", icon: <Inbox className="h-4 w-4" />, perm: "ticket:read" },
   { id: "incidents", label: "Operational Incidents", icon: <Siren className="h-4 w-4" />, perm: "incident:read" },
@@ -35,6 +37,8 @@ const NAV: { id: string; label: string; icon: ReactNode; perm?: string; staff?: 
   { id: "analytics", label: "Historical Analytics", icon: <LineChart className="h-4 w-4" />, perm: "analytics:read" },
   { id: "settings", label: "Settings & Audit", icon: <SettingsIcon className="h-4 w-4" />, staff: true },
 ];
+
+const PRESENT_IDS = ["counter", "customer"];
 
 function useRoute(): [string, string | undefined, Nav] {
   const read = () => window.location.hash.replace(/^#\/?/, "").split("/");
@@ -128,13 +132,19 @@ function Shell({ s }: { s: Session }) {
   const { data: sys, error: sysError } = useV1<any>("/system", 4000);
   const { data: apr } = useV1<any[]>(s.user.permissions.includes("approval:read") ? "/approvals?status=pending&limit=1000" : null, 5000);
   const isStaff = !["customer", "merchant"].includes(s.user.role);
-  const items = NAV.filter((n) => (n.perm ? s.user.permissions.includes(n.perm) : n.staff ? isStaff : true));
+  // Presentation mode only hides menu items for a clean pitch; every page still exists and works.
+  const [present, setPresent] = useState(() => localStorage.getItem("fixchain.present") === "1");
+  const togglePresent = () => setPresent((p) => { localStorage.setItem("fixchain.present", p ? "0" : "1"); return !p; });
+  const allowed = NAV.filter((n) => (n.perm ? s.user.permissions.includes(n.perm) : n.staff ? isStaff : true));
+  const shown = present ? allowed.filter((n) => PRESENT_IDS.includes(n.id)) : allowed;
+  const items = shown.length ? shown : allowed;
   const current = items.find((n) => n.id === route)?.id ?? items[0].id;
   const pending = apr?.length ?? 0;
   const logout = async () => { try { await v1("/auth/logout", { body: {} }); } catch { /* ignore */ } session.set("ops", null); };
   const page = (() => {
     switch (current) {
       case "overview": return <MissionControl nav={nav} />;
+      case "counter": return <Counter />;
       case "customer": return <CustomerApp />;
       case "tickets": return <Tickets nav={nav} selected={param} />;
       case "incidents": return <Incidents nav={nav} selected={param} />;
@@ -163,6 +173,12 @@ function Shell({ s }: { s: Session }) {
             </a>
           ))}
         </nav>
+        <button onClick={togglePresent} aria-pressed={present}
+          className={`mx-3 mt-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[12.5px] font-semibold transition-colors ${present
+            ? "border-accentDim/60 bg-accentDim/15 text-white" : "border-white/10 bg-white/[0.03] text-white/70 hover:text-white"}`}>
+          <span className="flex items-center gap-2"><Presentation className="h-4 w-4" /> Presentation mode</span>
+          <span className={`rounded-full px-2 py-0.5 text-[10.5px] ${present ? "bg-accentDim text-night" : "bg-white/10"}`}>{present ? "ON" : "OFF"}</span>
+        </button>
         <div className="m-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-[11px] text-white/60">
           <div className="flex items-center gap-1.5"><Activity className="h-3.5 w-3.5 text-accentDim" /> {sys?.workers?.workers ?? "—"} worker(s) · queue {sys?.workers?.queue_depth ?? "—"}</div>
           <div className="mt-1 text-white/40">In-process worker pool - not cloud autoscaling</div>

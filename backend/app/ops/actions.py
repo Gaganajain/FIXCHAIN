@@ -24,6 +24,10 @@ class ActionError(Exception):
     pass
 
 
+class LimitExceeded(ActionError):
+    """A Tier 1 money action fell outside its hard rule-based limit: refused, never partially executed."""
+
+
 def on_outcome(fn: Callable[[dict], None]) -> None:
     _outcome_hooks.append(fn)
 
@@ -89,7 +93,62 @@ def _exec(a: dict) -> dict:
                 "completion pending partner confirmation", "source": "mock:partner"}
     if t == "customer_update":
         return {"sent": True}
+    # ---- Bharosa
+    if t == "billing_statement":
+        return cx.billing_statement(p["merchant_id"], **ids)
+    if t == "plan_pause":
+        return cx.billing_set_status(p["merchant_id"], "PAUSED", key, months=int(p.get("months", 2)), **ids)
+    if t == "device_deactivation":
+        return cx.billing_set_status(p["merchant_id"], "DEACTIVATED", key, **ids)
+    if t == "fee_reversal_small":
+        _check_fee_reversal(p, ids)
+        return cx.billing_reverse_charge(p["merchant_id"], p["charge_id"], key, **ids)
+    if t == "fee_waiver":
+        return cx.billing_reverse_charge(p["merchant_id"], p["charge_id"], key, **ids)
+    if t == "linked_payments_check":
+        return cx.linked_payments(p["txn_ref"], policy.AUTO_LIMITS["duplicate_refund_hold"]["window_s"], **ids)
+    if t == "duplicate_refund_hold":
+        _check_duplicate(p, ids)
+        return cx.duplicate_refund_hold(p["dup_txn_ref"], key, **ids)
     raise ActionError(f"No executor for {t}")
+
+
+def _check_fee_reversal(p: dict, ids: dict) -> None:
+    """Hard rules for the autonomous fee reversal. The model cannot change them; breaking any one refuses."""
+    lim = policy.AUTO_LIMITS["fee_reversal_small"]
+    st = cx.billing_statement(p["merchant_id"], **ids)
+    ch = next((c for c in st.get("charges", []) if c["id"] == p.get("charge_id")), None)
+    if ch is None:
+        raise LimitExceeded("charge not found on the merchant's statement")
+    if ch["valid"]:
+        raise LimitExceeded(f"charge {ch['id']} matches the plan terms ({ch['rule']}) - nothing to reverse")
+    if ch.get("reversed"):
+        raise LimitExceeded(f"charge {ch['id']} was already reversed")
+    if ch["amount_paise"] > lim["max_paise"]:
+        raise LimitExceeded(f"₹{ch['amount_paise'] / 100:,.0f} is above the automatic limit of "
+                            f"₹{lim['max_paise'] / 100:,.0f} - needs a human approver")
+    since = db.now() - 365 * 86400
+    recent = [r for r in st.get("reversals", []) if (r.get("at") or 0) >= since]
+    if len(recent) >= lim["per_merchant_per_365d"]:
+        raise LimitExceeded("this merchant already had an automatic reversal in the last 12 months - needs a human")
+
+
+def _check_duplicate(p: dict, ids: dict) -> None:
+    lim = policy.AUTO_LIMITS["duplicate_refund_hold"]
+    orig, dup = cx.payment_status(p["orig_txn_ref"], **ids), cx.payment_status(p["dup_txn_ref"], **ids)
+    link = cx.linked_payments(p["orig_txn_ref"], lim["window_s"], **ids)
+    d = next((x for x in link["linked"] if x["txn_ref"] == p["dup_txn_ref"]), None)
+    if not d:
+        raise LimitExceeded("the two payments are not linked (payer, shop, amount and time must all match)")
+    if orig.get("bank_status") != "SUCCESS" or dup.get("bank_status") != "SUCCESS":
+        raise LimitExceeded("both payments must be SUCCESS at the bank before anything is returned")
+    if (dup.get("amount_paise") or 0) > lim["max_paise"]:
+        raise LimitExceeded("amount above the automatic duplicate-refund limit - needs a human approver")
+    if d.get("settled"):
+        raise LimitExceeded("the duplicate was already paid out to the shop's bank - Paytm cannot pull it back; "
+                            "the merchant must approve a refund")
+    if d.get("refund_status"):
+        raise LimitExceeded("the duplicate was already returned")
 
 
 def _verify(a: dict) -> tuple[bool | None, str, dict]:
@@ -121,6 +180,20 @@ def _verify(a: dict) -> tuple[bool | None, str, dict]:
         return bool(cx.world_get("status_page", "banner")), "mock:status_page", {}
     if t in ("refund_request", "device_replacement"):
         return None, "mock:partner", {"note": "accepted is not completed - awaiting partner confirmation"}
+    if t in ("billing_statement", "linked_payments_check"):
+        return True, "read-only", {"note": "read-only check - result recorded as evidence"}
+    if t in ("plan_pause", "device_deactivation"):
+        b = cx.billing_statement(p["merchant_id"], **ids)
+        want = "PAUSED" if t == "plan_pause" else "DEACTIVATED"
+        return b.get("status") == want, "mock:billing statement re-read", {"status": b.get("status")}
+    if t in ("fee_reversal_small", "fee_waiver"):
+        b = cx.billing_statement(p["merchant_id"], **ids)
+        ch = next((c for c in b.get("charges", []) if c["id"] == p["charge_id"]), {})
+        return bool(ch.get("reversed")), "mock:billing statement re-read", {"charge": ch}
+    if t == "duplicate_refund_hold":
+        w = cx.world_get("txn", p["dup_txn_ref"]) or {}
+        return w.get("refund_status") == "REFUNDED_FROM_PAYOUT", "mock:payments refund status", \
+            {"refund_status": w.get("refund_status")}
     return None, "none", {}
 
 
@@ -192,6 +265,12 @@ def execute(action_id: int, actor: str = "resolution") -> dict:
     _set(action_id, status="executing")
     try:
         result = _exec(a)
+    except LimitExceeded as exc:
+        _set(action_id, status="blocked", result=core.dumps({"error": str(exc), "limit": True}))
+        core.publish("action.blocked", f"{a['action_type']} refused by rule: {exc}", actor="policy",
+                     actor_type="agent", level="warn", data={"action_id": action_id, "reason": str(exc)},
+                     simulated=_sim(a), **_ids(a))
+        return get(action_id)
     except cx.ConnectorTimeout as exc:
         _set(action_id, status="failed", result=core.dumps({"error": f"timeout: {exc}"}))
         core.publish("action.failed", f"{a['action_type']} timed out - no success claimed, case stays open",
