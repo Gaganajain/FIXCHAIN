@@ -8,6 +8,7 @@ CATEGORIES: dict[str, dict] = {
     "PAYMENTS_UPI": {"label": "Payments & UPI", "service": "upi_payments", "base": 2},
     "MERCHANT_QR": {"label": "Merchant QR & acceptance", "service": "merchant_qr", "base": 2},
     "SOUNDBOX": {"label": "Soundbox & hardware", "service": "merchant_soundbox", "base": 1},
+    "DEVICE_BILLING": {"label": "Soundbox rental & charges", "service": "merchant_billing", "base": 1},
     "SETTLEMENT": {"label": "Settlement & reconciliation", "service": "merchant_settlement", "base": 2},
     "ACCOUNT_KYC": {"label": "Account, login & KYC", "service": "identity", "base": 1},
     "FRAUD_SECURITY": {"label": "Fraud & security", "service": "risk", "base": 3},
@@ -40,6 +41,16 @@ SYMPTOMS: dict[str, tuple[str, str, list[str]]] = {
     "SOUNDBOX_OFFLINE": ("SOUNDBOX", "Device offline / power / network", [
         "offline", "no network", "network nahi", "battery", "charge nahi", "light nahi", "red light", "blinking",
         "नेटवर्क", "बैटरी", "बॅटरी", "चार्ज", "लाल बत्ती", "बंद पड़ा", "बंद आहे"]),
+    # Bharosa: the #2 merchant complaint in Aug-Dec 2026 Play Store reviews (rent "said free", can't deactivate)
+    "DEACTIVATE_REQUEST": ("DEVICE_BILLING", "Wants to stop the Soundbox", [
+        "deactivate", "deactivation", "band karna", "band karo", "band kar do", "band karwa", "cancel", "surrender",
+        "return the soundbox", "return soundbox", "wapas le lo", "wapas karna", "nahi chahiye", "stop the rent",
+        "बंद करना", "बंद करवाना", "बंद कर दो", "वापस ले लो", "नहीं चाहिए", "बंद करायचा", "परत घ्या", "नको आहे"]),
+    "BILLING_QUERY": ("DEVICE_BILLING", "Soundbox rent / charge query", [
+        "rent", "rental", "kiraya", "kyun kata", "kyu kata", "kyon kata", "kyun kaata", "why was", "why deducted",
+        "why charged", "charges", "charged", "monthly charge", "service charge", "subscription", "fee", "free bola",
+        "free tha", "said free", "किराया", "चार्ज क्यों", "क्यों कटा", "क्यों काटा", "शुल्क", "फ्री बोला", "भाडे",
+        "का कापले", "शुल्क का"]),
     "SETTLEMENT_DELAY": ("SETTLEMENT", "Settlement delayed", [
         "settlement", "settle", "payout", "not settled", "bank me nahi aaya", "account me nahi aaya", "jama nahi",
         "सेटलमेंट", "सेटल", "खाते में नहीं आया", "जमा नहीं", "खात्यात जमा", "जमा झाले नाही"]),
@@ -70,7 +81,25 @@ REQUIRED_FIELDS: dict[str, list[str]] = {
     "SETTLEMENT": [],
     "MERCHANT_QR": [],
     "SOUNDBOX": [],
+    "DEVICE_BILLING": [],
 }
+
+# A merchant asking about rent or to stop the device is a billing request even when the words "soundbox" or
+# "kat gaya" also match a device or payment symptom.
+BILLING_SYMPTOMS = {"DEACTIVATE_REQUEST", "BILLING_QUERY"}
+
+
+def pick_primary(codes: list[str]) -> str | None:
+    """Security first, then outage, then billing intent, then the strongest lexical match."""
+    for c in codes:
+        if c in SECURITY_INDICATORS:
+            return c
+    if "APP_OUTAGE" in codes:
+        return "APP_OUTAGE"
+    for c in ("DEACTIVATE_REQUEST", "BILLING_QUERY"):
+        if c in codes:
+            return c
+    return codes[0] if codes else None
 
 SECURITY_INDICATORS = {"FRAUD_UNAUTHORIZED", "DATA_EXPOSURE"}
 

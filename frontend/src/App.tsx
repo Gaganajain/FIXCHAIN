@@ -1,6 +1,6 @@
 import {
   Activity, Bot, BookOpen, FlaskConical, Inbox, LayoutDashboard, LineChart, LogOut, Radar, Settings as SettingsIcon,
-  ShieldCheck, Siren, Smartphone, Wrench, Zap,
+  ShieldCheck, Siren, Smartphone, Store, Wrench, Zap,
 } from "lucide-react";
 import { ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Btn, ErrorNote, Pill, ToastHost, inputCls } from "./components/kit";
@@ -9,6 +9,7 @@ import { useV1, v1 } from "./lib/v1";
 import { Agents } from "./pages/Agents";
 import { Analytics } from "./pages/Analytics";
 import { Approvals } from "./pages/Approvals";
+import { Counter } from "./pages/Counter";
 import { CustomerApp } from "./pages/CustomerApp";
 import { Engineering } from "./pages/Engineering";
 import { Incidents } from "./pages/Incidents";
@@ -23,6 +24,7 @@ export type Nav = (route: string) => void;
 
 const NAV: { id: string; label: string; icon: ReactNode; perm?: string; staff?: boolean }[] = [
   { id: "overview", label: "Mission Control", icon: <LayoutDashboard className="h-4 w-4" />, staff: true },
+  { id: "counter", label: "Bharosa Counter", icon: <Store className="h-4 w-4" />, staff: true },
   { id: "customer", label: "Customer App", icon: <Smartphone className="h-4 w-4" /> },
   { id: "tickets", label: "Customer Tickets", icon: <Inbox className="h-4 w-4" />, perm: "ticket:read" },
   { id: "incidents", label: "Operational Incidents", icon: <Siren className="h-4 w-4" />, perm: "incident:read" },
@@ -135,6 +137,7 @@ function Shell({ s }: { s: Session }) {
   const page = (() => {
     switch (current) {
       case "overview": return <MissionControl nav={nav} />;
+      case "counter": return <Counter />;
       case "customer": return <CustomerApp />;
       case "tickets": return <Tickets nav={nav} selected={param} />;
       case "incidents": return <Incidents nav={nav} selected={param} />;

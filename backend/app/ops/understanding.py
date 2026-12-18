@@ -76,9 +76,8 @@ def understand_offline(text: str, locale_hint: str | None = None, context: dict 
     codes = [c for c, _ in symptoms]
     if not codes and context.get("device_type") == "soundbox":
         codes = ["SOUNDBOX_NO_ANNOUNCEMENT"]
-    # category priority: security first, then strongest match
-    primary = next((c for c in codes if c in taxonomy.SECURITY_INDICATORS),
-                   "APP_OUTAGE" if "APP_OUTAGE" in codes else codes[0] if codes else None)
+    # category priority: security first, then outage, then billing intent, then strongest match
+    primary = taxonomy.pick_primary(codes)
     if primary and codes and codes[0] != primary:
         codes = [primary] + [c for c in codes if c != primary]
     category, subcategory = (taxonomy.SYMPTOMS[primary][0], taxonomy.SYMPTOMS[primary][1]) if primary else ("GRIEVANCE", "Unclassified request")
@@ -133,7 +132,7 @@ def understand_llm(text: str, locale_hint: str | None, context: dict | None) -> 
         schema=LLM_SCHEMA, max_tokens=1500, effort="low")
     syms = [s for s in out.get("symptoms", []) if s in taxonomy.SYMPTOMS][:4]
     if syms:
-        primary = next((c for c in syms if c in taxonomy.SECURITY_INDICATORS), syms[0])
+        primary = taxonomy.pick_primary(syms)
         base.update(symptoms=syms, primary_symptom=primary, category=taxonomy.SYMPTOMS[primary][0],
                     subcategory=taxonomy.SYMPTOMS[primary][1])
     # grounding: keep model-extracted values only if present in the customer's own words

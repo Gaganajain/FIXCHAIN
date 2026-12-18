@@ -189,6 +189,63 @@ T: dict[str, dict[str, str]] = {
         "hi": "धन्यवाद, इससे मदद मिलेगी।",
         "mr": "धन्यवाद, याने मदत होईल.",
     },
+    # ---------------- Bharosa: Soundbox billing
+    "bill_rent_ok": {
+        "en": "The ₹{amount} on {date} is your monthly Soundbox rent. Your free period ended on {free_until}, so rent started from the next month.",
+        "hi": "{date} को कटे ₹{amount} आपके साउंडबॉक्स का मासिक किराया है। आपका फ्री समय {free_until} को खत्म हुआ था, इसलिए अगले महीने से किराया शुरू हुआ।",
+        "mr": "{date} रोजी कापलेले ₹{amount} हे तुमच्या साउंडबॉक्सचे मासिक भाडे आहे. तुमचा मोफत कालावधी {free_until} रोजी संपला, म्हणून पुढच्या महिन्यापासून भाडे सुरू झाले.",
+    },
+    "bill_other_ok": {
+        "en": "The ₹{amount} on {date} is as per your plan ({why}).",
+        "hi": "{date} को कटे ₹{amount} आपके प्लान के अनुसार हैं ({why})।",
+        "mr": "{date} रोजीचे ₹{amount} तुमच्या प्लॅननुसार आहेत ({why}).",
+    },
+    "bill_wrong": {
+        "en": "You're right to ask: the ₹{amount} taken on {date} should not have been charged ({why}).",
+        "hi": "आपने सही पूछा: {date} को कटे ₹{amount} नहीं कटने चाहिए थे ({why})।",
+        "mr": "तुमचा प्रश्न बरोबर आहे: {date} रोजी कापलेले ₹{amount} कापायला नको होते ({why}).",
+    },
+    "bill_reversed": {
+        "en": "Done: ₹{amount} has been returned to your account. I checked the statement again and the charge now shows as reversed.",
+        "hi": "हो गया: ₹{amount} आपके खाते में वापस कर दिए गए हैं। मैंने स्टेटमेंट दोबारा देखा, यह चार्ज अब वापस दिख रहा है।",
+        "mr": "झाले: ₹{amount} तुमच्या खात्यात परत केले आहेत. मी स्टेटमेंट पुन्हा तपासले, हे शुल्क आता परत दिसत आहे.",
+    },
+    "bill_waiver_pending": {
+        "en": "Returning ₹{amount} is above what I can do on my own, so I've sent it to our team for approval with all the details. You don't need to explain it again.",
+        "hi": "₹{amount} वापस करना मेरी अपनी सीमा से ज़्यादा है, इसलिए मैंने पूरी जानकारी के साथ इसे टीम को मंज़ूरी के लिए भेज दिया है। आपको दोबारा बताने की ज़रूरत नहीं है।",
+        "mr": "₹{amount} परत करणे माझ्या स्वतःच्या मर्यादेपेक्षा जास्त आहे, म्हणून मी सर्व माहितीसह हे टीमकडे मंजुरीसाठी पाठवले आहे. तुम्हाला पुन्हा सांगण्याची गरज नाही.",
+    },
+    "save_offer": {
+        "en": "Before you decide: if business is slow, you can pause the Soundbox for {months} months with no rent. Reply PAUSE to pause, or STOP to stop it completely. Either way, it's one reply.",
+        "hi": "फ़ैसला करने से पहले: अगर अभी काम कम है, तो आप साउंडबॉक्स को {months} महीने के लिए बिना किराए के रोक सकते हैं। रोकने के लिए PAUSE लिखें, या पूरी तरह बंद करने के लिए STOP लिखें। बस एक जवाब काफ़ी है।",
+        "mr": "निर्णय घेण्यापूर्वी: सध्या धंदा कमी असेल तर साउंडबॉक्स {months} महिने भाड्याशिवाय थांबवू शकता. थांबवण्यासाठी PAUSE लिहा, किंवा पूर्ण बंद करण्यासाठी STOP लिहा. एकच उत्तर पुरेसे आहे.",
+    },
+    "save_offer_repeat": {
+        "en": "Please reply PAUSE (no rent for {months} months) or STOP (stop the Soundbox).",
+        "hi": "कृपया PAUSE ({months} महीने बिना किराया) या STOP (साउंडबॉक्स बंद) लिखें।",
+        "mr": "कृपया PAUSE ({months} महिने भाडे नाही) किंवा STOP (साउंडबॉक्स बंद) लिहा.",
+    },
+    "plan_paused": {
+        "en": "Paused. No rent will be charged until {until}. The Soundbox will restart automatically after that; reply STOP any time to stop it instead.",
+        "hi": "रोक दिया गया। {until} तक कोई किराया नहीं कटेगा। उसके बाद साउंडबॉक्स अपने आप फिर शुरू होगा; बंद करना हो तो कभी भी STOP लिखें।",
+        "mr": "थांबवले. {until} पर्यंत भाडे कापले जाणार नाही. त्यानंतर साउंडबॉक्स आपोआप सुरू होईल; बंद करायचे असल्यास कधीही STOP लिहा.",
+    },
+    "device_stopped": {
+        "en": "Done. Your Soundbox rent stops today and no more rent will be charged. Pickup is booked for {pickup}. Thank you for using Paytm.",
+        "hi": "हो गया। आपका साउंडबॉक्स किराया आज से बंद है और आगे कोई किराया नहीं कटेगा। {pickup} को पिकअप बुक हो गया है। Paytm इस्तेमाल करने के लिए धन्यवाद।",
+        "mr": "झाले. तुमचे साउंडबॉक्स भाडे आजपासून बंद आहे आणि पुढे कोणतेही भाडे कापले जाणार नाही. {pickup} रोजी पिकअप बुक झाले आहे. Paytm वापरल्याबद्दल धन्यवाद.",
+    },
+    # ---------------- Bharosa: duplicate payments
+    "dup_refunded": {
+        "en": "I found two ₹{amount} payments from you to the same shop {minutes} minutes apart, and both went through. The extra ₹{amount} ({dup}) is being returned to you from the shop's payout. The shop keeps one payment.",
+        "hi": "मुझे आपके एक ही दुकान को {minutes} मिनट के अंदर ₹{amount} के दो पेमेंट मिले, और दोनों सफल हुए। अतिरिक्त ₹{amount} ({dup}) दुकान के पेआउट से आपको वापस किए जा रहे हैं। दुकान के पास एक पेमेंट रहेगा।",
+        "mr": "मला तुमची एकाच दुकानाला {minutes} मिनिटांत ₹{amount} ची दोन पेमेंट मिळाली, आणि दोन्ही यशस्वी झाली. जास्तीचे ₹{amount} ({dup}) दुकानाच्या पेआउटमधून तुम्हाला परत केले जात आहेत. दुकानाकडे एक पेमेंट राहील.",
+    },
+    "dup_needs_merchant": {
+        "en": "I found two ₹{amount} payments to the same shop and both went through. The shop has already received this money in its bank, so I've asked the shop to approve returning the extra ₹{amount}. You don't need to do anything.",
+        "hi": "मुझे एक ही दुकान को ₹{amount} के दो पेमेंट मिले और दोनों सफल हुए। यह पैसा दुकान के बैंक में पहुँच चुका है, इसलिए मैंने दुकान से अतिरिक्त ₹{amount} लौटाने की मंज़ूरी माँगी है। आपको कुछ करने की ज़रूरत नहीं है।",
+        "mr": "मला एकाच दुकानाला ₹{amount} ची दोन पेमेंट मिळाली आणि दोन्ही यशस्वी झाली. हे पैसे दुकानाच्या बँकेत पोहोचले आहेत, म्हणून मी दुकानाकडे जास्तीचे ₹{amount} परत करण्याची मंजुरी मागितली आहे. तुम्हाला काही करायची गरज नाही.",
+    },
 }
 
 
@@ -201,6 +258,8 @@ SYMPTOM_LABELS: dict[str, dict[str, str]] = {
     "QR_NOT_ACCEPTING": {"hi": "QR से पेमेंट नहीं हो रहा", "mr": "QR वरून पेमेंट होत नाही"},
     "SOUNDBOX_NO_ANNOUNCEMENT": {"hi": "साउंडबॉक्स पेमेंट की घोषणा नहीं कर रहा", "mr": "साउंडबॉक्स पेमेंटची घोषणा करत नाही"},
     "SOUNDBOX_OFFLINE": {"hi": "साउंडबॉक्स ऑफ़लाइन है", "mr": "साउंडबॉक्स ऑफलाइन आहे"},
+    "BILLING_QUERY": {"hi": "साउंडबॉक्स किराया / चार्ज", "mr": "साउंडबॉक्स भाडे / शुल्क"},
+    "DEACTIVATE_REQUEST": {"hi": "साउंडबॉक्स बंद करना है", "mr": "साउंडबॉक्स बंद करायचा आहे"},
     "SETTLEMENT_DELAY": {"hi": "सेटलमेंट में देरी", "mr": "सेटलमेंटला उशीर"},
     "SETTLEMENT_MISMATCH": {"hi": "सेटलमेंट की रकम में अंतर", "mr": "सेटलमेंट रकमेत फरक"},
     "LOGIN_FAILURE": {"hi": "लॉगिन नहीं हो रहा", "mr": "लॉगिन होत नाही"},
@@ -225,3 +284,23 @@ def t(key: str, locale: str, **kw) -> str:
         return s.format(**kw)
     except (KeyError, IndexError):
         return s
+
+
+# Bharosa: why a Soundbox charge is (or is not) valid, keyed by the billing connector's rule_code.
+RULE_LABELS: dict[str, dict[str, str]] = {
+    "FREE_PERIOD": {"en": "it was taken during your free period", "hi": "यह आपके फ्री समय के दौरान काटा गया",
+                    "mr": "हे तुमच्या मोफत कालावधीत कापले गेले"},
+    "AFTER_DEACTIVATION": {"en": "it was taken after you had stopped the Soundbox",
+                           "hi": "यह साउंडबॉक्स बंद होने के बाद काटा गया", "mr": "हे साउंडबॉक्स बंद केल्यानंतर कापले गेले"},
+    "WHILE_PAUSED": {"en": "it was taken while your plan was paused", "hi": "यह प्लान रुके होने के दौरान काटा गया",
+                     "mr": "हे प्लॅन थांबवलेला असताना कापले गेले"},
+    "DOUBLE_RENT": {"en": "rent was taken twice in the same month", "hi": "एक ही महीने में दो बार किराया काटा गया",
+                    "mr": "एकाच महिन्यात दोनदा भाडे कापले गेले"},
+    "SMS_ALERTS": {"en": "SMS alert pack you switched on", "hi": "आपने जो SMS अलर्ट पैक चालू किया था",
+                   "mr": "तुम्ही सुरू केलेला SMS अलर्ट पॅक"},
+    "LATE_FEE": {"en": "late fee as per plan", "hi": "प्लान के अनुसार लेट फ़ीस", "mr": "प्लॅननुसार विलंब शुल्क"},
+}
+
+
+def rule_label(code: str, locale: str, fallback: str) -> str:
+    return RULE_LABELS.get(code, {}).get(locale) or RULE_LABELS.get(code, {}).get("en") or fallback

@@ -345,4 +345,18 @@ def seed_demo_world() -> None:
         items.append(("settlement", str(m["id"]), {"status": "HELD_AT_PARTNER", "batch_id": "BATCH-DEMO-001",
                                                   "partner": "Partner Bank A", "amount_paise": 1845000,
                                                   "held_since": "2026-11-19 18:00"}))
+        # Bharosa: Soundbox plan. Free period ended 30 Nov, yet rent was also taken on 15 Nov (breaks the plan).
+        items.append(("billing", str(m["id"]), {
+            "plan": "Soundbox SB-Pro 2 rental", "device_id": m["device_id"], "monthly_fee_paise": 14500,
+            "free_until": "2026-11-30", "status": "ACTIVE", "charges": [
+                {"id": "CHG-2611-15", "date": "2026-11-15", "amount_paise": 14500, "reason": "MONTHLY_RENT"},
+                {"id": "CHG-2612-01", "date": "2026-12-01", "amount_paise": 14500, "reason": "MONTHLY_RENT"}],
+            "reversals": []}))
+        # Bharosa: the customer retried while the first payment was pending, and both went through.
+        now, mid = db.now(), m["id"]
+        twin = {"merchant_status": "PAID", "amount_paise": 50000, "payer_id": "CUST-DEMO-1", "merchant_id": mid}
+        items += [("txn", "412345678905", {**twin, "bank_status": "SUCCESS", "created_at": now - 600, "settled": False}),
+                  ("txn", "412345678906", {**twin, "bank_status": "SUCCESS", "created_at": now - 420, "settled": False}),
+                  ("txn", "412345678907", {**twin, "bank_status": "SUCCESS", "created_at": now - 7200, "settled": True}),
+                  ("txn", "412345678908", {**twin, "bank_status": "SUCCESS", "created_at": now - 7020, "settled": True})]
     connectors.world_put_many(items)

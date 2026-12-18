@@ -164,7 +164,7 @@ def task_resolve(task: dict) -> dict:
         return {"escalated": True}
     run = {"PAYMENT_STATUS_INVESTIGATION": _pb_payment, "SOUNDBOX_BASIC_DIAGNOSTIC": _pb_soundbox,
            "QR_CONFIG_CHECK": _pb_qr, "SETTLEMENT_STATUS": _pb_settlement, "PLATFORM_OUTAGE_RESPONSE": _pb_platform,
-           "FRAUD_INTAKE": _pb_fraud}[pb["key"]]
+           "FRAUD_INTAKE": _pb_fraud, "DEVICE_BILLING_HELP": _pb_billing}[pb["key"]]
     core.publish("playbook.started", f"{t['id']}: playbook {pb['key']} v{pb['version']}", actor="resolution",
                  actor_type="agent", ticket_id=t["id"], incident_id=t["incident_id"], simulated=_sim(t),
                  data={"playbook": pb["key"], "version": pb["version"]})
@@ -187,6 +187,10 @@ def _pb_payment(t: dict, pb: dict, attempt: int) -> str:
     bank, merchant = s.get("bank_status"), s.get("merchant_status")
     evidence("fact", f"Payment {t['txn_ref']}: bank={bank}, merchant order={merchant}", s.get("source", "mock:payments"),
              "resolution", ticket_id=t["id"], incident_id=t["incident_id"], data=s)
+    if bank == "SUCCESS":
+        dup = _duplicate_check(t, pb, attempt, s)
+        if dup:
+            return dup
     if bank == "SUCCESS" and merchant == "PAID":
         tickets.tell(t, "pay_status_SUCCESS", amount=amt)
         resolve(t["id"], "Payment successful and credited to merchant", f"{s['source']} @ status check")
@@ -215,6 +219,146 @@ def _pb_payment(t: dict, pb: dict, attempt: int) -> str:
     tickets.tell(t, "pay_status_UNKNOWN")
     escalate(t, "Payment not found / status unknown - no guess made", tell=False)
     return "unknown"
+
+
+def _duplicate_check(t: dict, pb: dict, attempt: int, s: dict) -> str | None:
+    """Bharosa: same payer, same shop, same amount, minutes apart, both SUCCESS -> return the extra one."""
+    a = _propose(t, pb, "linked_payments_check", {"txn_ref": t["txn_ref"]}, f"linked:{t['id']}:{attempt}",
+                 "A successful payment may have a twin (customer retried while the first was pending)")
+    r = a["result"] or {}
+    me = {"txn_ref": t["txn_ref"], **(r.get("self") or {})}
+    twins = [x for x in r.get("linked", []) if x.get("bank_status") == "SUCCESS" and not x.get("refund_status")]
+    if not twins or me.get("bank_status") != "SUCCESS":
+        return None
+    pair = sorted([me, twins[0]], key=lambda x: x.get("created_at") or 0)
+    orig, dup = pair[0], pair[1]
+    amount = (dup.get("amount_paise") or 0) / 100
+    minutes = max(1, round(abs((dup.get("created_at") or 0) - (orig.get("created_at") or 0)) / 60))
+    evidence("fact", f"Linked payments {orig['txn_ref']} and {dup['txn_ref']}: same payer, shop and amount "
+             f"(₹{amount:,.0f}), {minutes} min apart, both SUCCESS", r.get("source", "mock:payments"), "resolution",
+             ticket_id=t["id"], incident_id=t["incident_id"], data=r)
+    act = _propose(t, pb, "duplicate_refund_hold", {"orig_txn_ref": orig["txn_ref"], "dup_txn_ref": dup["txn_ref"],
+                                                     "amount_paise": dup.get("amount_paise")},
+                   f"dup_refund:{dup['txn_ref']}", "Rule-confirmed duplicate: return the later payment")
+    kw = dict(amount=f"{amount:,.0f}", minutes=minutes, dup=dup["txn_ref"])
+    if act["status"] == "verified":
+        tickets.tell(t, "dup_refunded", **kw)
+        resolve(t["id"], f"Duplicate {dup['txn_ref']} returned from the shop's unsettled payout",
+                "mock:payments refund status")
+        return "duplicate_refunded"
+    tickets.tell(t, "dup_needs_merchant", **kw)
+    key = f"dup_refund_req:{dup['txn_ref']}"
+    _propose(t, pb, "refund_request", {"txn_ref": dup["txn_ref"], "amount_paise": dup.get("amount_paise"),
+                                       "reason": "duplicate", "linked_to": orig["txn_ref"]}, key,
+             f"Duplicate already paid out to the shop: {(act.get('result') or {}).get('error', 'outside auto limits')}",
+             summary=f"Return duplicate ₹{amount:,.0f} ({dup['txn_ref']}, twin of {orig['txn_ref']}) - shop approves "
+                     f"or it is adjusted from the next settlement under the merchant agreement",
+             evidence_summary=f"Both payments SUCCESS, {minutes} min apart, same payer/shop/amount",
+             expected_effect="Customer gets the extra payment back; the shop keeps one")
+    tickets.merge_extracted(t["id"], action_key=key)
+    tickets.safe_transition(t["id"], "APPROVAL_REQUIRED", "duplicate already settled - needs approval", "resolution")
+    return "duplicate_needs_approval"
+
+
+def _pb_billing(t: dict, pb: dict, attempt: int) -> str:
+    """Bharosa: explain every recent Soundbox charge, fix the ones that break the plan, honour pause / stop."""
+    mid = str(t["merchant_id"] or "")
+    if not mid:
+        escalate(t, "Soundbox billing needs a merchant account")
+        return "no_merchant"
+    a = _propose(t, pb, "billing_statement", {"merchant_id": mid}, f"bill_stmt:{t['id']}:{attempt}",
+                 "Read the plan and every charge before explaining anything")
+    b = a["result"] or {}
+    if not b.get("found"):
+        escalate(t, "No Soundbox plan found for this merchant")
+        return "not_found"
+    loc = t["locale"]
+    recent = [c for c in b.get("charges", []) if not c.get("reversed")][-2:]
+    evidence("fact", f"Plan {b.get('plan')} status {b.get('status')}, free until {b.get('free_until')}; recent charges: "
+             + "; ".join(f"{c['id']} ₹{c['amount_paise'] / 100:,.0f} {c['date']} {'OK' if c['valid'] else 'BREAKS PLAN'}"
+                         f" ({c['rule']})" for c in recent), "mock:billing", "resolution", ticket_id=t["id"],
+             incident_id=t["incident_id"], data=b)
+    approval = False
+    for c in recent:
+        amt = f"{c['amount_paise'] / 100:,.0f}"
+        why = i18n.rule_label(c["rule_code"], loc, c["rule"])
+        if c["valid"]:
+            if c["rule_code"] == "MONTHLY_RENT":
+                tickets.tell(t, "bill_rent_ok", amount=amt, date=c["date"], free_until=b.get("free_until"))
+            else:
+                tickets.tell(t, "bill_other_ok", amount=amt, date=c["date"], why=why)
+            continue
+        tickets.tell(t, "bill_wrong", amount=amt, date=c["date"], why=why)
+        r = _propose(t, pb, "fee_reversal_small", {"merchant_id": mid, "charge_id": c["id"],
+                                                   "amount_paise": c["amount_paise"]},
+                     f"fee_rev:{mid}:{c['id']}", f"Charge breaks the merchant's plan terms: {c['rule']}")
+        if r["status"] == "verified":
+            tickets.tell(t, "bill_reversed", amount=amt)
+            continue
+        key = f"fee_waiver:{mid}:{c['id']}"
+        _propose(t, pb, "fee_waiver", {"merchant_id": mid, "charge_id": c["id"], "amount_paise": c["amount_paise"]},
+                 key, f"Auto reversal refused: {(r.get('result') or {}).get('error')}",
+                 summary=f"Waive ₹{amt} Soundbox charge {c['id']} for merchant #{mid}",
+                 evidence_summary=f"{c['rule']} (billing statement)", expected_effect="Charge reversed to the merchant")
+        tickets.merge_extracted(t["id"], action_key=key)
+        tickets.tell(t, "bill_waiver_pending", amount=amt)
+        approval = True
+    months = int(pb["steps"].get("options", {}).get("pause_months", 2))
+    if "DEACTIVATE_REQUEST" in (t["symptoms"] or []) and b.get("status") != "DEACTIVATED":
+        tickets.tell(t, "save_offer", kind="question", months=months)
+        tickets.merge_extracted(t["id"], awaiting_choice=True)
+        if approval:
+            tickets.safe_transition(t["id"], "APPROVAL_REQUIRED", "fee waiver needs approval; pause/stop asked",
+                                    "resolution")
+        else:
+            tickets.safe_transition(t["id"], "NEEDS_CUSTOMER", "one save offer made - waiting for PAUSE or STOP",
+                                    "resolution")
+        return "save_offer"
+    if approval:
+        tickets.safe_transition(t["id"], "APPROVAL_REQUIRED", "fee waiver needs approval", "resolution")
+        return "approval_required"
+    resolve(t["id"], "Every recent Soundbox charge explained (and wrong ones reversed)", "mock:billing statement")
+    return "explained"
+
+
+def billing_choice(t: dict, choice: str) -> str:
+    """Do exactly what the merchant chose. No second save attempt."""
+    pb = playbooks.active("DEVICE_BILLING_HELP")
+    mid = str(t["merchant_id"] or "")
+    tickets.merge_extracted(t["id"], awaiting_choice=False, billing_choice=choice)
+    if choice == "pause":
+        months = int(pb["steps"].get("options", {}).get("pause_months", 2))
+        a = _propose(t, pb, "plan_pause", {"merchant_id": mid, "months": months}, f"pause:{t['id']}",
+                     "Merchant chose to pause")
+        if a["status"] == "verified":
+            b = cx_billing(mid, t)
+            tickets.tell(t, "plan_paused", until=b.get("paused_until"))
+            resolve(t["id"], f"Soundbox paused for {months} months at the merchant's request", "mock:billing statement")
+            return "paused"
+    else:
+        a = _propose(t, pb, "device_deactivation", {"merchant_id": mid}, f"stop:{t['id']}", "Merchant chose to stop")
+        if a["status"] == "verified":
+            b = cx_billing(mid, t)
+            tickets.tell(t, "device_stopped", pickup=b.get("pickup_on"))
+            resolve(t["id"], "Soundbox rent stopped and pickup scheduled at the merchant's request",
+                    "mock:billing statement")
+            return "stopped"
+    escalate(t, f"{choice} could not be verified")
+    return "failed"
+
+
+def cx_billing(mid: str, t: dict) -> dict:
+    from . import connectors
+    return connectors.billing_statement(mid, ticket_id=t["id"], incident_id=t["incident_id"])
+
+
+def _parse_choice(text: str) -> str | None:
+    low = text.lower()
+    if any(k in low for k in ("pause", "ruk", "roko", "rok do", "रोक", "थांब", "रोखा")):
+        return "pause"
+    if any(k in low for k in ("stop", "band", "cancel", "deactivate", "बंद", "nahi chahiye", "नहीं चाहिए", "नको")):
+        return "stop"
+    return None
 
 
 def _pb_soundbox(t: dict, pb: dict, attempt: int) -> str:
@@ -380,6 +524,11 @@ def _on_action(a: dict) -> None:
             elif t_type == "settlement_partner_escalation":
                 tickets.tell(t, "resolved", detail=i18n.t("detail_settlement", t["locale"]))
                 resolve(t["id"], "Settlement batch released by partner", "mock:settlement status re-check")
+            elif t_type == "fee_waiver":
+                p = a["params"]
+                tickets.tell(t, "bill_reversed", amount=f"{(p.get('amount_paise') or 0) / 100:,.0f}")
+                if not (t["extracted"] or {}).get("awaiting_choice"):
+                    resolve(t["id"], f"Charge {p.get('charge_id')} waived after approval", "mock:billing statement re-read")
         elif status == "executed" and a["tier"] == 2:  # accepted, awaiting external confirmation
             tickets.safe_transition(t["id"], "WAITING_PARTNER", f"{t_type} accepted - awaiting partner confirmation",
                                     "resolution")
@@ -411,6 +560,15 @@ def customer_reply(ticket_id: str, text: str, author: str) -> dict:
                  ticket_id=ticket_id, simulated=_sim(t))
     if core.contains_secret(text):
         tickets.tell(t, "secret_warning", kind="safety")
+    if (t["extracted"] or {}).get("awaiting_choice") and t["state"] != "RESOLVED":
+        choice = _parse_choice(text)
+        if not choice:
+            tickets.tell(t, "save_offer_repeat", kind="question", months=2)
+            return tickets.get(ticket_id)
+        if t["state"] == "NEEDS_CUSTOMER":
+            tickets.safe_transition(ticket_id, "INVESTIGATING", f"merchant chose {choice}", "resolution")
+        billing_choice(tickets.get(ticket_id), choice)
+        return tickets.get(ticket_id)
     if t["state"] == "RESOLVED":
         tickets.transition(ticket_id, "REOPENED", "customer replied after resolution", "customer_agent")
         tickets.transition(ticket_id, "INVESTIGATING", "reopened", "customer_agent")

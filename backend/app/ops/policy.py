@@ -20,6 +20,17 @@ CATALOG: dict[str, tuple[int, str | None, bool, str]] = {
     "qr_config_check": (1, None, True, "Read QR / VPA configuration"),
     "settlement_status_check": (1, None, True, "Read settlement batch status"),
     "gateway_health_check": (1, None, True, "Read gateway health"),
+    # Bharosa: merchant billing + duplicate payments. Tier 1 money actions are capped by hard rules in the executor
+    # (policy.AUTO_LIMITS); anything outside the cap is refused and re-proposed as the Tier 2 version.
+    "billing_statement": (1, None, True, "Read the Soundbox plan, free period and every charge with its reason"),
+    "plan_pause": (1, None, True, "Pause Soundbox rent at the merchant's request (no charge while paused)"),
+    "device_deactivation": (1, None, False, "Stop Soundbox rent and schedule device pickup, at the merchant's request"),
+    "fee_reversal_small": (1, None, False, "Reverse ONE charge that breaks the merchant's own plan terms, within the "
+                                           "auto limit (rule-checked, max once a year)"),
+    "fee_waiver": (2, "approver", False, "Waive device charges above the automatic limit"),
+    "linked_payments_check": (1, None, True, "Find payments linked to this one (same payer, shop, amount, minutes apart)"),
+    "duplicate_refund_hold": (1, None, False, "Return a rule-confirmed duplicate payment from the shop's unsettled "
+                                              "payout (both payments SUCCESS, linked, within the auto limit)"),
     "payment_reconciliation_request": (2, "approver", False, "Ask the payment system to re-sync the merchant record "
                                                               "from the bank's status (no money is moved)"),
     "refund_request": (2, "approver", False, "Raise a refund request with the payment partner"),
@@ -31,6 +42,12 @@ CATALOG: dict[str, tuple[int, str | None, bool, str]] = {
     "fraud_case_handoff": (3, "approver", False, "Fraud investigation and liability decision (human-led)"),
     "account_freeze": (3, "approver", False, "Freeze an account or merchant (human-led)"),
     "regulatory_filing": (3, "approver", False, "Regulatory / legal filing (human-led; FIXCHAIN only drafts)"),
+}
+
+# Hard limits for the Tier 1 money actions above. The model never sees or changes these; the executor enforces them.
+AUTO_LIMITS = {
+    "fee_reversal_small": {"max_paise": 14500, "per_merchant_per_365d": 1},
+    "duplicate_refund_hold": {"max_paise": 200000, "window_s": 15 * 60},
 }
 
 ROLE_RANK = {"approver": 1, "admin": 2}
@@ -61,7 +78,7 @@ def decide(action_type: str, *, severity: str | None = None) -> Decision:
     tier, role, reversible, desc = CATALOG[action_type]
     if tier <= 1 and not autonomy_enabled() and tier == 1 and action_type not in {
             "payment_status_check", "device_diagnostics", "qr_config_check", "settlement_status_check",
-            "gateway_health_check"}:
+            "gateway_health_check", "billing_statement", "linked_payments_check"}:
         return Decision(action_type, tier, True, False, True, False, "approver", reversible,
                         "Autonomous write actions are switched off in Settings - approval required")
     if tier <= 1:
